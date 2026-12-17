@@ -5,34 +5,19 @@ Hermes keeps its tools, approvals, memory, and skills. Cursor supplies the model
 
 ## Install
 
-Requires macOS, Linux, or Windows, Python 3.11+, Hermes on `PATH`, and a Cursor account with model access. The npm installer also requires Node.js 18+.
-On Windows, use the direct install below instead of npm.
-Install [Hermes](https://hermes-agent.nousresearch.com/docs) and the [Cursor CLI](https://cursor.com/cli) first, then:
-
-```bash
-cursor-agent login
-npx hermes-cursor-acp
-```
-
-The npm command delegates plugin installation and enablement to Hermes; it does not handle API keys.
-Cursor manages your login. Older Cursor installations may use `agent` instead of `cursor-agent`.
-For a direct install without npm:
+With [Hermes](https://hermes-agent.nousresearch.com/docs) and the [Cursor CLI](https://cursor.com/cli) installed and signed in, run this on macOS, Linux, or Windows:
 
 ```bash
 hermes plugins install https://github.com/neerazz/hermes-cursor-acp --enable
 ```
 
-### Windows (PowerShell)
-
-Install Hermes and the [Cursor CLI](https://cursor.com/cli), then open a new terminal. This uses the CLI's subscription login, not a Cursor API key.
-
-```powershell
-cursor-agent.cmd status
-# If signed out, run cursor-agent.cmd login first.
-hermes plugins install https://github.com/neerazz/hermes-cursor-acp --enable
-```
-
+Hermes installs directly from this repository's `main` branch and uses your Cursor subscription. No Cursor API key, npm installer, or extra session wrapper is required.
+If signed out, run `cursor-agent login` (`cursor-agent.cmd login` in PowerShell).
 Start a new Hermes session and select **Cursor Subscription (ACP)** in `/model`.
+To pull the latest changes later, run `hermes plugins update cursor-acp`.
+
+### Windows workspace trust
+
 If Cursor reports `Workspace Trust Required`, inspect the private workspace named in the error
 (normally `cache\cursor-acp-workspace` under your Hermes home). Run `cursor-agent.cmd` in that
 directory and approve it interactively only if you recognize it. Retry `/model` in a new session.
@@ -40,7 +25,7 @@ You do not need to trust your project directory or disable tool approvals.
 
 ## GitHub Packages (optional)
 
-`npx hermes-cursor-acp` from npm remains the primary install and needs no GitHub login.
+On macOS and Linux, `npx hermes-cursor-acp` is an optional installer (Node.js 18+).
 The [GitHub package](https://github.com/neerazz/hermes-cursor-acp/pkgs/npm/hermes-cursor-acp) uses the separate name `@neerazz/hermes-cursor-acp`.
 GitHub requires authentication even for public package downloads: use a personal access token (classic) with `read:packages` as the password when prompted.
 Authenticate through npm, then run either scoped command:
@@ -75,11 +60,12 @@ Each turn starts a new ACP session, which adds latency. Cursor provides no token
 ## Troubleshoot
 
 ```bash
-npx hermes-cursor-acp status
+hermes plugins show cursor-acp
+cursor-agent status
 cursor-agent models
 ```
 
-`status` shows the selected executable and plugin state; `models` checks CLI access, not ACP ID compatibility.
+`show` checks plugin state, `status` checks the Cursor login, and `models` checks CLI access, not ACP ID compatibility.
 Executable lookup order: `HERMES_CURSOR_ACP_COMMAND`, `CURSOR_AGENT_PATH`, `cursor-agent` on `PATH`, `~/.local/bin/cursor-agent`, legacy `agent` on `PATH`, then `~/.local/bin/agent`.
 If `agent` belongs to another product, set `HERMES_CURSOR_ACP_COMMAND` to the absolute Cursor CLI path before running the installer and Hermes.
 For an empty catalog, confirm that executable, run its `login` command, and retry discovery in Hermes.
@@ -91,7 +77,7 @@ Do not allow Cursor native tools to work around a bridge failure; report a redac
 | `HERMES_CURSOR_ACP_MODE` | `agent`; Cursor session mode |
 | `HERMES_CURSOR_ACP_CWD` | `$HERMES_HOME/cache/cursor-acp-workspace`; keep this separate from your projects because the plugin rewrites its `.cursor/cli.json` |
 
-Remove the plugin with `npx hermes-cursor-acp uninstall`.
+Remove the plugin with `hermes plugins remove cursor-acp`.
 
 ## Contribute or report a problem
 
