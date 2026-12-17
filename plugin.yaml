@@ -8,6 +8,7 @@ license: MIT
 platforms:
   - macos
   - linux
+  - windows
 requires_hermes: ">=0.21.0"
 external_dependencies:
   - command: agent
