@@ -3,6 +3,28 @@
 Use Cursor subscription models in [Hermes Agent](https://github.com/NousResearch/hermes-agent) through the Cursor CLI's ACP server.
 Hermes keeps its tools, approvals, memory, and skills. Cursor supplies the model.
 
+## Ask an agent to set it up
+
+Copy this prompt into Hermes or another agent with terminal access on the target machine. No edits needed.
+
+```text
+Set up Cursor ACP for my active Hermes profile on this machine.
+Detect Linux, macOS, or Windows and use the local shell. Check for Git,
+Hermes and the official Cursor CLI. Install missing prerequisites from
+official sources. Use my Cursor subscription login, never an API key.
+Pause for me to sign in or approve any trust or security prompt.
+
+Install the latest main directly from GitHub, without a wrapper:
+hermes plugins install https://github.com/neerazz/hermes-cursor-acp --enable
+If already installed from that repo, use hermes plugins update cursor-acp
+and enable it if disabled. Preserve local edits and my default model.
+
+In a fresh Hermes session, discover Cursor models and test one with a
+short, non-sensitive prompt. Verify cursor-acp served it without fallback.
+Report the installed revision, tested model and how to select it in /model.
+If blocked, tell me the exact next step instead of claiming success.
+```
+
 ## Install
 
 With [Hermes](https://hermes-agent.nousresearch.com/docs) and the [Cursor CLI](https://cursor.com/cli) installed and signed in, run this on macOS, Linux, or Windows:
