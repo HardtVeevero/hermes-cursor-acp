@@ -5,7 +5,8 @@ Hermes keeps its tools, approvals, memory, and skills. Cursor supplies the model
 
 ## Install
 
-Requires macOS or Linux, Python 3.11+, Node.js 18+, Hermes on `PATH`, and a Cursor account with model access.
+Requires macOS, Linux, or Windows, Python 3.11+, Hermes on `PATH`, and a Cursor account with model access. The npm installer also requires Node.js 18+.
+On Windows, use the direct install below instead of npm.
 Install [Hermes](https://hermes-agent.nousresearch.com/docs) and the [Cursor CLI](https://cursor.com/cli) first, then:
 
 ```bash
@@ -20,6 +21,22 @@ For a direct install without npm:
 ```bash
 hermes plugins install https://github.com/neerazz/hermes-cursor-acp --enable
 ```
+
+### Windows (PowerShell)
+
+Install Hermes and the [Cursor CLI](https://cursor.com/cli), then open a new terminal. This uses the CLI's subscription login, not a Cursor API key.
+
+```powershell
+cursor-agent.cmd status
+# If signed out, run cursor-agent.cmd login first.
+hermes plugins install https://github.com/neerazz/hermes-cursor-acp --enable
+```
+
+Start a new Hermes session and select **Cursor Subscription (ACP)** in `/model`.
+If Cursor reports `Workspace Trust Required`, inspect the private workspace named in the error
+(normally `cache\cursor-acp-workspace` under your Hermes home). Run `cursor-agent.cmd` in that
+directory and approve it interactively only if you recognize it. Retry `/model` in a new session.
+You do not need to trust your project directory or disable tool approvals.
 
 ## GitHub Packages (optional)
 
