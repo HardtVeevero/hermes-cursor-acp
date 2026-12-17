@@ -11,6 +11,9 @@ The npm wrapper invokes Hermes for plugin installation and does not handle API k
 Cursor manages authentication. Prompts, tool schemas, and supplied tool results pass through Cursor's service.
 Do not send data your Cursor account or organization is not authorized to process.
 
+On macOS only, `HERMES_CURSOR_ACCOUNT_USAGE=1` lets the account usage hook read the CLI login token from Keychain and send it to `https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage`.
+Leave this unset if you only want subscription chat. The dashboard API is undocumented and separate from ACP.
+
 The plugin writes a native-tool deny list to `.cursor/cli.json` in a private workspace.
 That list relies on Cursor honoring its permissions; it is not an OS sandbox or a guarantee against future CLI changes.
 Hermes executes bridged calls through its own tools and approvals. Those tools retain their normal host access.

@@ -1,7 +1,15 @@
 # hermes-cursor-acp
 
-Use Cursor subscription models in [Hermes Agent](https://github.com/NousResearch/hermes-agent) through the Cursor CLI's ACP server.
+Use your Cursor subscription in [Hermes Agent](https://github.com/NousResearch/hermes-agent) through the Cursor CLI's Agent Client Protocol (ACP) server.
 Hermes keeps its tools, approvals, memory, and skills. Cursor supplies the model.
+
+[Install](#install) · [Choose a model](#choose-a-model) · [Check plan usage](#check-plan-usage) · [Troubleshoot](#troubleshoot)
+
+| Feature | macOS | Linux | Windows |
+| --- | --- | --- | --- |
+| Subscription chat and live model discovery | Yes | Yes | Yes |
+| Cursor plan percentages | Opt-in | Unavailable | Unavailable |
+| Per-turn token counts and cost from ACP | Unavailable | Unavailable | Unavailable |
 
 ## Ask an agent to set it up
 
@@ -77,9 +85,17 @@ Hermes executes bridged tool calls under its own approvals. Some models refuse t
 Cursor's native tools are denied through `.cursor/cli.json` in a private workspace.
 This is a CLI permission boundary, **not an OS sandbox**, and future Cursor changes could break it.
 Conversation text, tool schemas, and tool results sent to the model pass through Cursor.
-Each turn starts a new ACP session, which adds latency. Cursor provides no token or cost counts, so the token counts in Hermes usage reports undercount.
-`/usage` and `hermes usage` show the plan's two pools, "Cursor models" (Grok, Composer) and "Other models", with the same percentages as Cursor's dashboard.
-The plugin reads the Cursor CLI's login from the macOS Keychain and calls an undocumented endpoint that Cursor's dashboard uses, so this may break. Linux is not implemented.
+Each turn starts a new ACP session, which adds latency. ACP does not report per-turn token counts or cost. A zero in Hermes does not mean the request was free.
+
+## Check plan usage
+
+On macOS, run `HERMES_CURSOR_ACCOUNT_USAGE=1 hermes usage` with Cursor ACP selected. For `/usage` in chat, start Hermes with `HERMES_CURSOR_ACCOUNT_USAGE=1 hermes`.
+This optional lookup reads the Cursor CLI login token from macOS Keychain and sends it to Cursor's undocumented dashboard endpoint. It is off by default and is never required for chat.
+
+**Cursor models** (including Grok and Composer) and **Other models** are separate billing-cycle percentages, rounded up. For example, 0.29% displays as 1%. The reset date appears when Cursor supplies it.
+If the lookup is unavailable, check your Cursor dashboard. A missing percentage is not zero.
+
+Thanks to [FeRHeDio for the account usage integration](https://github.com/neerazz/hermes-cursor-acp/pull/3).
 
 ## Troubleshoot
 

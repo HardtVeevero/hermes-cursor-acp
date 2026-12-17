@@ -9,6 +9,7 @@ Live tests drive the real Cursor CLI (needs `agent login`) and are opt-in:
 
 from __future__ import annotations
 
+import http.client
 import importlib.util
 import io
 import json
@@ -550,6 +551,7 @@ def test_usage_snapshot_without_plan_usage_is_unavailable(plugin):
 
 
 def test_fetch_account_usage_without_cli_token_returns_none(plugin, monkeypatch):
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
     monkeypatch.setattr(plugin, "_cursor_cli_token", lambda: None)
     assert plugin.cursor_acp.fetch_account_usage() is None
 
@@ -564,17 +566,17 @@ def test_cli_token_is_read_from_the_macos_keychain(plugin, monkeypatch):
 
     def fake_run(argv, **kwargs):
         calls.append(argv)
-        return type("Completed", (), {"stdout": "token-123\n"})()
+        return type("Completed", (), {"stdout": "token-123\n", "returncode": 0})()
 
     monkeypatch.setattr(plugin.sys, "platform", "darwin")
     monkeypatch.setattr(plugin.subprocess, "run", fake_run)
     assert plugin._cursor_cli_token() == "token-123"
-    assert calls == [["security", "find-generic-password", "-s", "cursor-access-token", "-w"]]
+    assert calls == [["/usr/bin/security", "find-generic-password", "-s", "cursor-access-token", "-w"]]
 
 
 def test_cli_token_is_none_when_keychain_has_no_login(plugin, monkeypatch):
     monkeypatch.setattr(plugin.sys, "platform", "darwin")
-    monkeypatch.setattr(plugin.subprocess, "run", lambda argv, **kwargs: type("Completed", (), {"stdout": ""})())
+    monkeypatch.setattr(plugin.subprocess, "run", lambda argv, **kwargs: type("Completed", (), {"stdout": "", "returncode": 0})())
     assert plugin._cursor_cli_token() is None
 
 
@@ -585,6 +587,7 @@ def test_cli_token_is_not_looked_up_off_macos(plugin, monkeypatch):
 
 
 def test_fetch_account_usage_asks_cursors_dashboard_with_the_cli_token(plugin, monkeypatch):
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
     requests = []
 
     def fake_urlopen(request, timeout):
@@ -597,7 +600,83 @@ def test_fetch_account_usage_asks_cursors_dashboard_with_the_cli_token(plugin, m
     [request] = requests
     assert request.full_url == plugin._USAGE_URL and request.get_method() == "POST"
     assert request.get_header("Authorization") == "Bearer token-123" and request.data == b"{}"
+    redirect = plugin.urllib.request.HTTPRedirectHandler().redirect_request(
+        request, None, 302, "Found", {}, "https://example.invalid/")
+    assert redirect.get_header("Authorization") is None
     assert [w.label for w in snapshot.windows] == ["Cursor models", "Other models"]
+
+
+@pytest.mark.parametrize("flag", [None, "0", "false"])
+def test_usage_requires_explicit_consent(plugin, monkeypatch, flag):
+    monkeypatch.delenv("HERMES_CURSOR_ACCOUNT_USAGE", raising=False)
+    if flag is not None:
+        monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", flag)
+    monkeypatch.setattr(plugin, "_cursor_cli_token", lambda: pytest.fail("unexpected Keychain access"))
+    assert plugin.cursor_acp.fetch_account_usage() is None
+
+
+@pytest.mark.parametrize("bad", [True, -1, 101, "unknown", float("nan"), float("inf"), 10**400])
+def test_usage_keeps_valid_pool_when_other_is_invalid(plugin, bad):
+    snapshot = plugin.cursor_usage_snapshot({"planUsage": {"autoPercentUsed": bad, "apiPercentUsed": 2.1}})
+    assert [(w.label, w.used_percent) for w in snapshot.windows] == [("Other models", 3.0)]
+
+
+def test_usage_invalid_cycle_preserves_zero(plugin):
+    snapshot = plugin.cursor_usage_snapshot({"billingCycleEnd": 10**400, "planUsage": {"autoPercentUsed": 0}})
+    [window] = snapshot.windows
+    assert window.used_percent == 0 and window.reset_at is None
+
+
+def test_usage_keychain_failure_ignores_stdout(plugin, monkeypatch):
+    monkeypatch.setattr(plugin.sys, "platform", "darwin")
+    result = plugin.subprocess.CompletedProcess([], 1, stdout="diagnostic")
+    monkeypatch.setattr(plugin.subprocess, "run", lambda *a, **kw: result)
+    assert plugin._cursor_cli_token() is None
+
+
+@pytest.mark.parametrize("platform", ["linux", "win32"])
+def test_usage_unsupported_platform_never_calls_dashboard(plugin, monkeypatch, platform):
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
+    monkeypatch.setattr(plugin.sys, "platform", platform)
+    monkeypatch.setattr(plugin, "_fetch_current_period_usage", lambda *_: pytest.fail("network request"))
+    assert plugin.cursor_acp.fetch_account_usage() is None
+
+
+def test_usage_timeout_does_not_break_provider(plugin, monkeypatch):
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
+
+    def timeout():
+        raise plugin.subprocess.TimeoutExpired("security", 5)
+
+    monkeypatch.setattr(plugin, "_cursor_cli_token", timeout)
+    assert plugin.cursor_acp.fetch_account_usage() is None
+
+
+def test_usage_incomplete_dashboard_read_returns_none(plugin, monkeypatch):
+    from unittest.mock import MagicMock
+
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
+    monkeypatch.setattr(plugin, "_cursor_cli_token", lambda: "fixture")
+    response = MagicMock()
+    response.__enter__.return_value = response
+    response.read.side_effect = http.client.IncompleteRead(b"{")
+    monkeypatch.setattr(plugin.urllib.request, "urlopen", lambda *a, **kw: response)
+
+    assert plugin.cursor_acp.fetch_account_usage() is None
+    response.read.assert_called_once()
+
+
+@pytest.mark.parametrize("payload", [b"not JSON", b"[]", b"null"])
+def test_usage_malformed_dashboard_response(plugin, monkeypatch, payload):
+    monkeypatch.setenv("HERMES_CURSOR_ACCOUNT_USAGE", "1")
+    monkeypatch.setattr(plugin, "_cursor_cli_token", lambda: "fixture")
+    monkeypatch.setattr(plugin.urllib.request, "urlopen", lambda *a, **kw: io.BytesIO(payload))
+    assert plugin.cursor_acp.fetch_account_usage() is None
+
+
+def test_usage_does_not_invent_pools_from_spending(plugin):
+    snapshot = plugin.cursor_usage_snapshot({"planUsage": [1], "displayMessage": "7% used"})
+    assert not snapshot.available and not snapshot.windows
 
 
 @live
