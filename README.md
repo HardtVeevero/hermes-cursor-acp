@@ -77,7 +77,9 @@ Hermes executes bridged tool calls under its own approvals. Some models refuse t
 Cursor's native tools are denied through `.cursor/cli.json` in a private workspace.
 This is a CLI permission boundary, **not an OS sandbox**, and future Cursor changes could break it.
 Conversation text, tool schemas, and tool results sent to the model pass through Cursor.
-Each turn starts a new ACP session, which adds latency. Cursor provides no token or cost counts, so Hermes usage reports undercount.
+Each turn starts a new ACP session, which adds latency. Cursor provides no token or cost counts, so the token counts in Hermes usage reports undercount.
+`/usage` and `hermes usage` show the plan's two pools, "Cursor models" (Grok, Composer) and "Other models", with the same percentages as Cursor's dashboard.
+The plugin reads the Cursor CLI's login from the macOS Keychain and calls an undocumented endpoint that Cursor's dashboard uses, so this may break. Linux is not implemented.
 
 ## Troubleshoot
 
